@@ -27,6 +27,19 @@ Rapidly set the velocity for drums MIDI notes. It helps to quickly configure the
 Notes outside the General MIDI drum map are left untouched. Edit the `CONFIG` table at the top of
 the script to change the drum map, the velocities or the accent rule.
 
-### RRSlip (planned)
+### [RRSlip](RRSlip/README.md)
 
 Rapidly make the slip editing of DI recording for guitars. Get your pick strokes at the exact bar with just one click.
+
+**How to use**
+
+1. Load the launchers as actions (see Installation): `RRSlip/RRSlip_quarter.lua`,
+   `RRSlip/RRSlip_eighth.lua`, `RRSlip/RRSlip_sixteenth.lua`. Keep them next to `RRSlip/RRSlip.lua`.
+2. Select the DI audio item(s) in the arrange view.
+3. Run the action for the subdivision you want: quarter notes leave the most feel, sixteenth
+   notes are the tightest. The item is cut before each pick attack, the slices are moved onto
+   the grid and the seams are crossfaded. Strokes far from the chosen grid, or with an attack
+   that cannot be located, are left as played. A summary appears in the ReaScript console.
+   Undo restores the original items.
+
+`RRSlip/RRSlip.lua` itself can also be loaded as an action: it snaps to the project grid.

@@ -23,12 +23,17 @@ conflicts with either document, say so before building.
 - `README.md`: user-facing overview and installation instructions.
 - `feature_PRDs/`: product requirement documents. `RR_GENERAL_PURPOSE.md` applies to all features.
 - `RRVelocity/`: one-click realistic velocities for drum MIDI notes.
-- Each plugin lives in its own folder named after it, for example `RRSlip/`.
+- `RRSlip/`: one-click slip editing of guitar DI items (pick attacks onto the grid), with
+  launcher actions per subdivision.
+- Each plugin lives in its own folder named after it.
 
 ## Conventions for plugins
 
 - One self-contained ReaScript per plugin: `<Plugin>/<Plugin>.lua`. Users install it by loading
   that single file in REAPER (Actions > Show action list > New action > Load ReaScript).
+  When a PRD asks for several variants (actions) of a plugin, add thin launcher files
+  `<Plugin>/<Plugin>_<variant>.lua` that set a global and `dofile` the main script, as
+  `RRSlip/RRSlip_eighth.lua` does. Never duplicate logic across variants.
 - Target REAPER's embedded Lua (5.3/5.4 compatible). Do not use external Lua libraries.
 - Keep user-tunable settings in a clearly marked `CONFIG` table at the top of the script.
 - Keep the music logic in a pure `Core` section with no `reaper.*` calls, so it can be tested
