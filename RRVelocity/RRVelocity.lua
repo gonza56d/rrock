@@ -17,9 +17,10 @@
       fast   : eighth-note triplet or faster                  -> 100
     Crashes use the same rule minus 10 (117/101/90), rides minus 7 (120/104/93),
     hi-hats minus 25 (102/86/75).
-    Accent exception: when three or more kick/snare/tom notes are played in a row
-    (closer than a quarter note from each other), every note of that run that sits
-    exactly on a quarter-note beat is played at 127.
+    Accents (notes sitting exactly on a quarter-note beat of their measure):
+      - kick/snare/tom: when three or more are played in a row (closer than a
+        quarter note from each other), the on-beat notes of that run get 127.
+      - hi-hat and ride: every on-beat note gets +6 over its speed-based velocity.
 ]]
 
 ---------------------------------------------------------------------------
@@ -39,10 +40,15 @@ local CONFIG = {
     { name = "ride",  notes = {51, 53, 59},             group = "ride",   velocities = {120, 104, 93}  },
   },
 
-  -- On-beat accent for runs of fast notes (the "three notes together" exception).
-  ACCENT = {
-    groups  = { shells = true }, -- groups the exception applies to
-    min_run = 3,                 -- minimum consecutive close notes to form a run
+  -- Accents for notes sitting exactly on a quarter-note beat, per group.
+  --   min_run : the note must belong to a run of at least this many consecutive
+  --             close notes (closer than a quarter note). 1 = every on-beat note.
+  --   velocity: "alone" sets the piece's alone velocity (the maximum).
+  --   bonus   : added to the speed-based velocity instead (capped at 127).
+  ACCENTS = {
+    shells = { min_run = 3, velocity = "alone" },
+    hihat  = { min_run = 1, bonus = 6 },
+    ride   = { min_run = 1, bonus = 6 },
   },
 
   -- Timing tolerance in quarter notes (1/32 = a 128th note). Notes closer than
@@ -132,7 +138,8 @@ end
 
 -- A run is a maximal sequence of onsets each closer than a quarter note to the
 -- next (the last onset of the run is included). In runs of at least `min_run`
--- onsets, the ones sitting on a beat are accented.
+-- onsets, the ones sitting on a beat are accented. min_run = 1 accents every
+-- on-beat onset.
 local function mark_accents(onsets, min_run, tol)
   local run_start = 1
   for k, onset in ipairs(onsets) do
@@ -147,6 +154,19 @@ local function mark_accents(onsets, min_run, tol)
   end
 end
 
+-- Velocity of a note of `piece` with speed `class`; `accent` is the group's
+-- accent rule when the note is accented, nil otherwise.
+function Core.velocity_for(piece, class, accent)
+  if accent and accent.velocity == "alone" then
+    return piece.velocities[Core.ALONE]
+  end
+  local velocity = piece.velocities[class]
+  if accent and accent.bonus then
+    velocity = math.min(127, velocity + accent.bonus)
+  end
+  return velocity
+end
+
 -- notes: array of { pitch = MIDI pitch, qn = position in project quarter notes,
 --                   beat = position inside its measure in quarter notes }
 -- Returns velocities[i] (nil for unmapped pitches) and stats.
@@ -158,14 +178,12 @@ function Core.compute(notes, config)
 
   for group_name, indices in pairs(group_notes(notes, pitch_map, stats)) do
     local onsets = build_onsets(notes, indices, tol)
-    if config.ACCENT.groups[group_name] then
-      mark_accents(onsets, config.ACCENT.min_run, tol)
-    end
+    local accent = config.ACCENTS[group_name]
+    if accent then mark_accents(onsets, accent.min_run, tol) end
     for _, onset in ipairs(onsets) do
-      local class = onset.accent and Core.ALONE or onset.class
       for _, i in ipairs(onset.indices) do
         local piece = pitch_map[notes[i].pitch]
-        velocities[i] = piece.velocities[class]
+        velocities[i] = Core.velocity_for(piece, onset.class, onset.accent and accent)
         stats.per_piece[piece.name] = (stats.per_piece[piece.name] or 0) + 1
         stats.mapped_count = stats.mapped_count + 1
       end

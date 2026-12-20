@@ -45,46 +45,77 @@ local function compute(notes) return Core.compute(notes, CONFIG) end
 ---------------------------------------------------------------------------
 -- Core tests
 ---------------------------------------------------------------------------
-test("rock beat: quarter kick/snare at 127, eighth hi-hats at 86", function()
+test("rock beat: quarter kick/snare at 127, eighth hi-hats at 86 (+6 on the beat)", function()
   local notes = { n(KICK, 0), n(SNARE, 1), n(KICK, 2), n(SNARE, 3) }
   for i = 0, 7 do notes[#notes + 1] = n(HH, i * 0.5) end
   notes[#notes + 1] = n(HH, 4) -- next bar, so the 8th hi-hat has a next note
   local v = compute(notes)
   for i = 1, 4 do eq(v[i], 127, "shell " .. i) end
-  for i = 5, 12 do eq(v[i], 86, "hihat " .. i) end
-  eq(v[13], 102, "last hi-hat of the take is alone")
+  for i = 5, 12, 2 do eq(v[i], 92, "on-beat hihat " .. i) end
+  for i = 6, 12, 2 do eq(v[i], 86, "off-beat hihat " .. i) end
+  eq(v[13], 108, "last hi-hat of the take is alone, on the beat")
 end)
 
-test("gap classes: alone / eighth / fast (hi-hat, no accent rule)", function()
-  local v = compute({ n(HH, 0), n(HH, 0.5), n(HH, 2) })
-  eq(v[1], 86, "eighth gap")
-  eq(v[2], 102, "gap of 1.5 is alone")
-  eq(v[3], 102, "last note is alone")
+test("gap classes: alone / eighth / fast (crash, no accent rule)", function()
+  local v = compute({ n(CRASH, 0), n(CRASH, 0.5), n(CRASH, 2) })
+  eq(v[1], 101, "eighth gap")
+  eq(v[2], 117, "gap of 1.5 is alone")
+  eq(v[3], 117, "last note is alone")
 end)
 
 test("eighth-note triplets and sixteenths are fast", function()
-  local v = compute({ n(HH, 0), n(HH, 1 / 3), n(HH, 2 / 3), n(HH, 1), n(HH, 1.25) })
-  eq(v[1], 75, "triplet")
-  eq(v[2], 75, "triplet")
-  eq(v[3], 75, "triplet")
-  eq(v[4], 75, "sixteenth")
-  eq(v[5], 102, "last")
+  local v = compute({ n(CRASH, 0), n(CRASH, 1 / 3), n(CRASH, 2 / 3), n(CRASH, 1), n(CRASH, 1.25) })
+  eq(v[1], 90, "triplet")
+  eq(v[2], 90, "triplet")
+  eq(v[3], 90, "triplet")
+  eq(v[4], 90, "sixteenth")
+  eq(v[5], 117, "last")
 end)
 
 test("dotted eighth counts as eighth", function()
-  local v = compute({ n(HH, 0), n(HH, 0.75), n(HH, 4) })
-  eq(v[1], 86, "dotted eighth")
+  local v = compute({ n(CRASH, 0), n(CRASH, 0.75), n(CRASH, 4) })
+  eq(v[1], 101, "dotted eighth")
 end)
 
-test("cymbal offsets: crash -10, ride -7, hi-hat -25", function()
+test("cymbal offsets: crash -10, ride -7, hi-hat -25 (off the beat)", function()
   local v = compute({
-    n(CRASH, 0), n(CRASH, 0.5), n(CRASH, 0.75), n(CRASH, 4),
-    n(RIDE, 0), n(RIDE, 0.5), n(RIDE, 0.75), n(RIDE, 4),
-    n(HH, 0), n(HH, 0.5), n(HH, 0.75), n(HH, 4),
+    n(CRASH, 0.5), n(CRASH, 1.0), n(CRASH, 1.25), n(CRASH, 4.5),
+    n(RIDE, 0.25), n(RIDE, 0.75), n(RIDE, 0.875), n(RIDE, 4.5),
+    n(HH, 0.25), n(HH, 0.75), n(HH, 0.875), n(HH, 4.5),
   })
   eq(v[1], 101, "crash eighth"); eq(v[2], 90, "crash fast"); eq(v[3], 117, "crash alone")
   eq(v[5], 104, "ride eighth"); eq(v[6], 93, "ride fast"); eq(v[7], 120, "ride alone")
   eq(v[9], 86, "hihat eighth"); eq(v[10], 75, "hihat fast"); eq(v[11], 102, "hihat alone")
+end)
+
+test("hi-hat and ride: +6 on every on-beat note, whatever its speed", function()
+  local v = compute({
+    n(HH, 0), n(HH, 0.5), n(HH, 1), n(HH, 1.25), n(HH, 1.5), n(HH, 2), n(HH, 6),
+    n(RIDE, 0), n(RIDE, 0.5), n(RIDE, 1), n(RIDE, 1.25), n(RIDE, 1.5), n(RIDE, 2), n(RIDE, 6),
+  })
+  eq(v[1], 92, "hihat eighth on beat");   eq(v[2], 86, "hihat eighth off beat")
+  eq(v[3], 81, "hihat fast on beat");     eq(v[4], 75, "hihat fast off beat")
+  eq(v[5], 86, "hihat eighth off beat");  eq(v[6], 108, "hihat alone on beat")
+  eq(v[7], 108, "last hihat, on beat")
+  eq(v[8], 110, "ride eighth on beat");   eq(v[9], 104, "ride eighth off beat")
+  eq(v[10], 99, "ride fast on beat");     eq(v[11], 93, "ride fast off beat")
+  eq(v[12], 104, "ride eighth off beat"); eq(v[13], 126, "ride alone on beat")
+  eq(v[14], 126, "last ride, on beat")
+end)
+
+test("hi-hat and ride accent needs no run; crash has no accent", function()
+  local v = compute({ n(HH, 1), n(RIDE, 2), n(CRASH, 0), n(CRASH, 4) })
+  eq(v[1], 108, "single hihat on beat 2")
+  eq(v[2], 126, "single ride on beat 3")
+  eq(v[3], 117, "crash on the downbeat is not accented")
+end)
+
+test("accent bonus is capped at 127", function()
+  local piece = { velocities = { 125, 111, 100 } }
+  eq(Core.velocity_for(piece, Core.ALONE, { bonus = 6 }), 127, "capped")
+  eq(Core.velocity_for(piece, Core.FAST, { bonus = 6 }), 106, "not capped")
+  eq(Core.velocity_for(piece, Core.FAST, { velocity = "alone" }), 125, "alone mode")
+  eq(Core.velocity_for(piece, Core.FAST, nil), 100, "no accent")
 end)
 
 test("groups are independent: crash on 1 stays alone despite hi-hat eighths", function()
@@ -143,12 +174,13 @@ test("no accent for runs shorter than three", function()
   eq(v2[2], 127, "beat 2 alone (gap 1)")
 end)
 
-test("accent only for the shells group", function()
+test("the run-of-three accent to 127 applies only to the shells group", function()
   local notes = {}
   for i = 0, 7 do notes[#notes + 1] = n(HH, i * 0.25) end
   local v = compute(notes)
-  eq(v[1], 75, "hihat on beat 1 stays fast")
-  eq(v[5], 75, "hihat on beat 2 stays fast")
+  eq(v[1], 81, "hihat on beat 1 stays fast, +6")
+  eq(v[5], 81, "hihat on beat 2 stays fast, +6")
+  eq(v[2], 75, "off-beat hihat")
 end)
 
 test("double bass: on-beat kicks and backbeat snares at 127, other kicks 100", function()
@@ -290,8 +322,8 @@ test("integration: selected item gets velocities, undo block and summary", funct
   local log = run_script_with({ selected = { { take = take } } })
   eq(take.notes[1].vel, 127, "kick written")
   eq(take.notes[2].vel, 127, "snare unchanged value")
-  eq(take.notes[3].vel, 86, "hihat")
-  eq(take.notes[4].vel, 102, "last hihat")
+  eq(take.notes[3].vel, 92, "hihat eighth on the beat")
+  eq(take.notes[4].vel, 102, "last hihat, off beat")
   eq(take.notes[5].vel, 64, "unmapped untouched")
   eq(#log.set_notes, 3, "only changed notes are written")
   eq(log.set_notes[1].i, 0, "note index is zero-based")

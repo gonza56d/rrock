@@ -34,10 +34,14 @@ on the downbeat is not made softer by the hi-hat pattern around it.
 The last note of a take, and notes that start together (kick + snare, crash + kick), count as
 "alone" with respect to each other.
 
-**Accent exception.** When three or more kick/snare/tom notes are played in a row, each closer
-than a quarter note to the next, every note of that run that sits exactly on a quarter-note
-beat of its measure gets 127. A sixteenth-note fill or a double-bass run therefore keeps its
-downbeats and backbeats hitting hard while the notes in between stay at 100.
+**Accents** apply to notes sitting exactly on a quarter-note beat of their measure:
+
+- **Kick/snare/tom.** When three or more are played in a row, each closer than a quarter note
+  to the next, every on-beat note of that run gets 127. A sixteenth-note fill or a double-bass
+  run therefore keeps its downbeats and backbeats hitting hard while the notes in between stay
+  at 100.
+- **Hi-hat and ride.** Every on-beat note gets +6 over its speed-based velocity: hi-hat
+  108/92/81, ride 126/110/99. Crashes are not accented.
 
 Timing uses a tolerance of a 128th note, so slightly humanised MIDI still works.
 
