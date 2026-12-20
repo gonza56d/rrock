@@ -83,14 +83,14 @@ test("dotted eighth counts as eighth", function()
   eq(v[1], 101, "dotted eighth")
 end)
 
-test("cymbal offsets: crash -10, ride -7, hi-hat -25 (off the beat)", function()
+test("cymbal offsets: crash -10, ride -20, hi-hat -25 (off the beat)", function()
   local v = compute({
     n(CRASH, 0.5), n(CRASH, 1.0), n(CRASH, 1.25), n(CRASH, 4.5),
     n(RIDE, 0.25), n(RIDE, 0.75), n(RIDE, 0.875), n(RIDE, 4.5),
     n(HH, 0.25), n(HH, 0.75), n(HH, 0.875), n(HH, 4.5),
   })
   eq(v[1], 101, "crash eighth"); eq(v[2], 90, "crash fast"); eq(v[3], 117, "crash alone")
-  eq(v[5], 104, "ride eighth"); eq(v[6], 93, "ride fast"); eq(v[7], 120, "ride alone")
+  eq(v[5], 91, "ride eighth"); eq(v[6], 80, "ride fast"); eq(v[7], 107, "ride alone")
   eq(v[9], 86, "hihat eighth"); eq(v[10], 75, "hihat fast"); eq(v[11], 102, "hihat alone")
 end)
 
@@ -103,16 +103,16 @@ test("hi-hat and ride: +6 on every on-beat note, whatever its speed", function()
   eq(v[3], 81, "hihat fast on beat");     eq(v[4], 75, "hihat fast off beat")
   eq(v[5], 86, "hihat eighth off beat");  eq(v[6], 108, "hihat alone on beat")
   eq(v[7], 108, "last hihat, on beat")
-  eq(v[8], 110, "ride eighth on beat");   eq(v[9], 104, "ride eighth off beat")
-  eq(v[10], 99, "ride fast on beat");     eq(v[11], 93, "ride fast off beat")
-  eq(v[12], 104, "ride eighth off beat"); eq(v[13], 126, "ride alone on beat")
-  eq(v[14], 126, "last ride, on beat")
+  eq(v[8], 97, "ride eighth on beat");    eq(v[9], 91, "ride eighth off beat")
+  eq(v[10], 86, "ride fast on beat");     eq(v[11], 80, "ride fast off beat")
+  eq(v[12], 91, "ride eighth off beat");  eq(v[13], 113, "ride alone on beat")
+  eq(v[14], 113, "last ride, on beat")
 end)
 
 test("hi-hat and ride accent needs no run; crash has no accent", function()
   local v = compute({ n(HH, 1), n(RIDE, 2), n(CRASH, 0), n(CRASH, 4) })
   eq(v[1], 108, "single hihat on beat 2")
-  eq(v[2], 126, "single ride on beat 3")
+  eq(v[2], 113, "single ride on beat 3")
   eq(v[3], 117, "crash on the downbeat is not accented")
 end)
 
@@ -238,7 +238,7 @@ test("humanize: applies to every group; on-beat hi-hats keep their +6 exactly", 
   eq(v[9], 108, "last hihat")
   eq(v[10], 90, "crash on beat 1: fast, exact (no accent, no humanize)")
   eq(v[11], 85, "crash 1e"); eq(v[12], 85, "crash 1&"); eq(v[13], 117, "crash 1a ends the run")
-  eq(v[14], 110, "ride beat 3 exact"); eq(v[15], 99, "ride 3& humanized"); eq(v[16], 126, "ride beat 4 alone")
+  eq(v[14], 97, "ride beat 3 exact"); eq(v[15], 86, "ride 3& humanized"); eq(v[16], 113, "ride beat 4 alone")
 end)
 
 test("humanize: each note draws its own offset, including simultaneous notes", function()
@@ -334,6 +334,23 @@ test("unmapped pitches are skipped and reported", function()
   eq(stats.per_piece.kick, 1, "per piece")
 end)
 
+test("Songsterr's Toontrack-numbered articulations follow the hi-hat and ride rules", function()
+  local OPEN_HH, OPEN_HH_TIP, RIDE_BELL = 18, 17, 88
+  local v = compute({
+    n(OPEN_HH, 0), n(OPEN_HH, 0.5), n(OPEN_HH_TIP, 1), n(OPEN_HH, 1.5), n(OPEN_HH, 4),
+    n(RIDE_BELL, 2), n(RIDE_BELL, 2.5), n(RIDE_BELL, 3), n(RIDE_BELL, 6),
+  })
+  eq(v[1], 92, "open hi-hat eighth on beat 1")
+  eq(v[2], 86, "open hi-hat eighth off beat")
+  eq(v[3], 92, "open hi-hat tip is a hi-hat too, on beat 2")
+  eq(v[4], 102, "open hi-hat before a long gap is alone")
+  eq(v[6], 97, "ride bell eighth on beat 3")
+  eq(v[7], 91, "ride bell eighth off beat")
+  eq(v[8], 113, "ride bell alone on beat 4")
+  local v2 = compute({ n(42, 0), n(OPEN_HH, 0.5), n(42, 4) })
+  eq(v2[1], 92, "closed and open hi-hat share the group: closed is an eighth from the open")
+end)
+
 test("every General MIDI drum pitch in the map resolves to a piece", function()
   local map = Core.build_pitch_map(CONFIG.PIECES)
   eq(map[36].name, "kick", "36"); eq(map[38].name, "snare", "38"); eq(map[37].name, "snare", "37")
@@ -341,6 +358,7 @@ test("every General MIDI drum pitch in the map resolves to a piece", function()
   eq(map[49].name, "crash", "49"); eq(map[57].name, "crash", "57"); eq(map[52].name, "crash", "china")
   eq(map[55].name, "crash", "splash"); eq(map[51].name, "ride", "51"); eq(map[53].name, "ride", "bell")
   eq(map[41].name, "tom", "41"); eq(map[50].name, "tom", "50")
+  eq(map[17].name, "hihat", "17"); eq(map[18].name, "hihat", "18"); eq(map[88].name, "ride", "88")
 end)
 
 test("empty take", function()

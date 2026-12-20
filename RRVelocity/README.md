@@ -27,9 +27,9 @@ on the downbeat is not made softer by the hi-hat pattern around it.
 
 | Speed  | Next note of the group is...        | Kick/Snare/Tom | Crash | Ride | Hi-hat |
 |--------|-------------------------------------|----------------|-------|------|--------|
-| alone  | a quarter note or more away         | 127            | 117   | 120  | 102    |
-| eighth | an eighth note (up to a quarter)    | 111            | 101   | 104  | 86     |
-| fast   | an eighth-note triplet or closer    | 100            | 90    | 93   | 75     |
+| alone  | a quarter note or more away         | 127            | 117   | 107  | 102    |
+| eighth | an eighth note (up to a quarter)    | 111            | 101   | 91   | 86     |
+| fast   | an eighth-note triplet or closer    | 100            | 90    | 80   | 75     |
 
 The last note of a take, and notes that start together (kick + snare, crash + kick), count as
 "alone" with respect to each other.
@@ -41,7 +41,7 @@ The last note of a take, and notes that start together (kick + snare, crash + ki
   run therefore keeps its downbeats and backbeats hitting hard while the notes in between stay
   at 100.
 - **Hi-hat and ride.** Every on-beat note gets +6 over its speed-based velocity: hi-hat
-  108/92/81, ride 126/110/99. Crashes are not accented.
+  108/92/81, ride 113/97/86. Crashes are not accented.
 
 **Humanize** applies to runs of three or more close notes (a triplet, four sixteenths, a
 string of eighths): every note of the run that is *not* exactly on a quarter-note beat gets a
@@ -54,16 +54,20 @@ Timing uses a tolerance of a 128th note, so slightly humanised MIDI still works.
 
 ## Drum map
 
-The default map is General MIDI (what Songsterr exports and Superior Drummer 3 reads):
+The default map is General MIDI plus the Toontrack (Superior Drummer 3) numbers that newer
+Songsterr exports use for a few articulations:
 
 | Piece | MIDI pitches                                                    |
 |-------|-----------------------------------------------------------------|
 | kick  | 35, 36                                                          |
 | snare | 37 (side stick), 38, 40                                         |
 | tom   | 41, 43, 45, 47, 48, 50                                          |
-| hihat | 42 (closed), 44 (pedal), 46 (open)                              |
+| hihat | 42 (closed), 44 (pedal), 46 (open), 17 and 18 (open, Songsterr) |
 | crash | 49, 57, 52 (china), 55 (splash)                                 |
-| ride  | 51, 59, 53 (bell)                                               |
+| ride  | 51, 59, 53 (bell), 88 (bell, Songsterr)                         |
+
+If a lane stays untouched after running the action, its pitch is missing from this table: the
+console summary lists such pitches, and adding one to the right piece in `CONFIG.PIECES` fixes it.
 
 Everything is editable in the `CONFIG` table at the top of `RRVelocity.lua`: pitches, groups,
 velocities, the accent rule, the humanize rule (`HUMANIZE.RANGE = 0` disables it), the tolerance,

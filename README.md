@@ -26,8 +26,9 @@ Rapidly set the velocity for drums MIDI notes. It helps to quickly configure the
    is a new performance). A summary appears in the ReaScript console. Undo restores the
    previous velocities.
 
-Notes outside the General MIDI drum map are left untouched. Edit the `CONFIG` table at the top of
-the script to change the drum map, the velocities or the accent rule.
+Notes outside the drum map (General MIDI plus the Toontrack pitches Songsterr uses for the open
+hi-hat and ride bell) are left untouched and listed in the summary. Edit the `CONFIG` table at the
+top of the script to change the drum map, the velocities or the accent rule.
 
 ### [RRSlip](RRSlip/README.md)
 

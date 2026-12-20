@@ -15,7 +15,7 @@
       alone  : next note is at least a quarter note away      -> kick/snare/tom 127
       eighth : next note is an eighth (up to a quarter) away  -> 111
       fast   : eighth-note triplet or faster                  -> 100
-    Crashes use the same rule minus 10 (117/101/90), rides minus 7 (120/104/93),
+    Crashes use the same rule minus 10 (117/101/90), rides minus 20 (107/91/80),
     hi-hats minus 25 (102/86/75).
     Accents (notes sitting exactly on a quarter-note beat of their measure):
       - kick/snare/tom: when three or more are played in a row (closer than a
@@ -29,17 +29,18 @@
 -- CONFIG - edit here to adapt the script to your drum map or taste
 ---------------------------------------------------------------------------
 local CONFIG = {
-  -- Drum pieces. `notes` are MIDI pitches (General MIDI drum map by default,
-  -- which is what Songsterr exports and Superior Drummer 3 understands).
+  -- Drum pieces. `notes` are MIDI pitches: the General MIDI drum map plus the
+  -- Toontrack (Superior Drummer 3) numbers that newer Songsterr exports use for
+  -- some articulations: 17 and 18 for the open hi-hat, 88 for the ride bell.
   -- `group` joins pieces whose notes are spaced against each other (same limbs).
   -- `velocities` are {alone, eighth, fast}.
   PIECES = {
     { name = "kick",  notes = {35, 36},                 group = "shells", velocities = {127, 111, 100} },
     { name = "snare", notes = {37, 38, 40},             group = "shells", velocities = {127, 111, 100} },
     { name = "tom",   notes = {41, 43, 45, 47, 48, 50}, group = "shells", velocities = {127, 111, 100} },
-    { name = "hihat", notes = {42, 44, 46},             group = "hihat",  velocities = {102, 86,  75}  },
+    { name = "hihat", notes = {42, 44, 46, 17, 18},     group = "hihat",  velocities = {102, 86,  75}  },
     { name = "crash", notes = {49, 52, 55, 57},         group = "crash",  velocities = {117, 101, 90}  },
-    { name = "ride",  notes = {51, 53, 59},             group = "ride",   velocities = {120, 104, 93}  },
+    { name = "ride",  notes = {51, 53, 59, 88},         group = "ride",   velocities = {107, 91,  80}  },
   },
 
   -- Accents for notes sitting exactly on a quarter-note beat, per group.
