@@ -22,17 +22,18 @@ The result we seek is to have a blasting drums playing, that still sounds human.
 - Toms follow the same rule as kick drums and snare.
 - Crashes follow the same rule as kick drums and snare, but subtract 10. (117, 101, 90).
 - Rides follow the same rule as kick drums and snare, but subtract 20. (107, 91, 80).
+- Ride bell (not a regular ride hit) subtracts another 15 to the ride rule. (92, 76, 65).
 - HiHats follow the same rule as kick drums and snare, but subtract 25. (102, 86, 75)
 
 Exception:
 - When three snares, or kicks, or toms are played together (or mixed between them), regardless of the speed of the notes, the note that is exactly in the quarter note bar must be played at 127, so we accentuate nicely. The speed for the rest in the bar are the same as the original rule.
-- For hihats and rides, also accent the ones that are exactly in the bars. Accent them by adding +6 to the velocity that it would have had if it was not in the bar exactly (based on the note duration). (108, 92, 81 for hihats; 113, 97, 86 for rides).
+- For hihats and rides, also accent the ones that are exactly in the bars. Accent them by adding +6 to the velocity that it would have had if it was not in the bar exactly (based on the note duration). (108, 92, 81 for hihats; 113, 97, 86 for rides; 98, 82, 71 for ride bell).
 - When running triplets or 4 notes that are eighths or faster, the notes that are not exactly in the bar must have a random +-5 of the value indicated above. The ones exactly in the bar keep their exact value.
 
 ### Drum map
 
 The MIDI comes from Songsterr and is played by Superior Drummer 3. Songsterr uses the General MIDI drum map (kick 35/36, snare 37/38/40, toms 41/43/45/47/48/50, hihat 42/44/46, crashes 49/52/55/57, ride 51/53/59), but its newer exports use Toontrack numbers for some articulations, which must follow the same rules as their piece:
 - Open hihat: 18 (and 17) -> hihat rule.
-- Ride bell: 88 -> ride rule.
+- Ride bell: 88 (and 53) -> ride bell rule.
 
 Notes with a pitch outside the map are left untouched and listed in the summary, so a missing lane is easy to spot and add.

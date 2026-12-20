@@ -31,6 +31,9 @@ on the downbeat is not made softer by the hi-hat pattern around it.
 | eighth | an eighth note (up to a quarter)    | 111            | 101   | 91   | 86     |
 | fast   | an eighth-note triplet or closer    | 100            | 90    | 80   | 75     |
 
+The ride bell (pitches 53 and 88) is a ride hit minus 15: 92 / 76 / 65. It shares the ride's
+group and accent.
+
 The last note of a take, and notes that start together (kick + snare, crash + kick), count as
 "alone" with respect to each other.
 
@@ -41,7 +44,7 @@ The last note of a take, and notes that start together (kick + snare, crash + ki
   run therefore keeps its downbeats and backbeats hitting hard while the notes in between stay
   at 100.
 - **Hi-hat and ride.** Every on-beat note gets +6 over its speed-based velocity: hi-hat
-  108/92/81, ride 113/97/86. Crashes are not accented.
+  108/92/81, ride 113/97/86, ride bell 98/82/71. Crashes are not accented.
 
 **Humanize** applies to runs of three or more close notes (a triplet, four sixteenths, a
 string of eighths): every note of the run that is *not* exactly on a quarter-note beat gets a
@@ -57,14 +60,15 @@ Timing uses a tolerance of a 128th note, so slightly humanised MIDI still works.
 The default map is General MIDI plus the Toontrack (Superior Drummer 3) numbers that newer
 Songsterr exports use for a few articulations:
 
-| Piece | MIDI pitches                                                    |
-|-------|-----------------------------------------------------------------|
-| kick  | 35, 36                                                          |
-| snare | 37 (side stick), 38, 40                                         |
-| tom   | 41, 43, 45, 47, 48, 50                                          |
-| hihat | 42 (closed), 44 (pedal), 46 (open), 17 and 18 (open, Songsterr) |
-| crash | 49, 57, 52 (china), 55 (splash)                                 |
-| ride  | 51, 59, 53 (bell), 88 (bell, Songsterr)                         |
+| Piece    | MIDI pitches                                                    |
+|----------|-----------------------------------------------------------------|
+| kick     | 35, 36                                                          |
+| snare    | 37 (side stick), 38, 40                                         |
+| tom      | 41, 43, 45, 47, 48, 50                                          |
+| hihat    | 42 (closed), 44 (pedal), 46 (open), 17 and 18 (open, Songsterr) |
+| crash    | 49, 57, 52 (china), 55 (splash)                                 |
+| ride     | 51, 59                                                          |
+| ridebell | 53, 88 (Songsterr)                                              |
 
 If a lane stays untouched after running the action, its pitch is missing from this table: the
 console summary lists such pitches, and adding one to the right piece in `CONFIG.PIECES` fixes it.

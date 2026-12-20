@@ -344,11 +344,23 @@ test("Songsterr's Toontrack-numbered articulations follow the hi-hat and ride ru
   eq(v[2], 86, "open hi-hat eighth off beat")
   eq(v[3], 92, "open hi-hat tip is a hi-hat too, on beat 2")
   eq(v[4], 102, "open hi-hat before a long gap is alone")
-  eq(v[6], 97, "ride bell eighth on beat 3")
-  eq(v[7], 91, "ride bell eighth off beat")
-  eq(v[8], 113, "ride bell alone on beat 4")
+  eq(v[6], 82, "ride bell eighth on beat 3")
+  eq(v[7], 76, "ride bell eighth off beat")
+  eq(v[8], 98, "ride bell alone on beat 4")
   local v2 = compute({ n(42, 0), n(OPEN_HH, 0.5), n(42, 4) })
   eq(v2[1], 92, "closed and open hi-hat share the group: closed is an eighth from the open")
+end)
+
+test("ride bell: ride rule minus 15, same group and accent as the ride", function()
+  local BELL = 53
+  local v = compute({ n(BELL, 0), n(BELL, 0.5), n(RIDE, 1), n(BELL, 1.25), n(BELL, 1.5), n(BELL, 2), n(BELL, 6) })
+  eq(v[1], 82, "bell eighth on beat 1 (+6)")
+  eq(v[2], 76, "bell eighth off beat")
+  eq(v[3], 86, "ride fast on beat 2: the bell an eighth later is in the same group")
+  eq(v[4], 65, "bell fast off beat")
+  eq(v[5], 76, "bell eighth off beat")
+  eq(v[6], 98, "bell alone on beat 3")
+  eq(v[7], 98, "last bell, on beat")
 end)
 
 test("every General MIDI drum pitch in the map resolves to a piece", function()
@@ -356,9 +368,9 @@ test("every General MIDI drum pitch in the map resolves to a piece", function()
   eq(map[36].name, "kick", "36"); eq(map[38].name, "snare", "38"); eq(map[37].name, "snare", "37")
   eq(map[42].name, "hihat", "42"); eq(map[46].name, "hihat", "46"); eq(map[44].name, "hihat", "44")
   eq(map[49].name, "crash", "49"); eq(map[57].name, "crash", "57"); eq(map[52].name, "crash", "china")
-  eq(map[55].name, "crash", "splash"); eq(map[51].name, "ride", "51"); eq(map[53].name, "ride", "bell")
+  eq(map[55].name, "crash", "splash"); eq(map[51].name, "ride", "51"); eq(map[53].name, "ridebell", "bell")
   eq(map[41].name, "tom", "41"); eq(map[50].name, "tom", "50")
-  eq(map[17].name, "hihat", "17"); eq(map[18].name, "hihat", "18"); eq(map[88].name, "ride", "88")
+  eq(map[17].name, "hihat", "17"); eq(map[18].name, "hihat", "18"); eq(map[88].name, "ridebell", "88")
 end)
 
 test("empty take", function()
@@ -372,7 +384,7 @@ test("summary text", function()
   local totals = { takes = 2, changed = 10, mapped_count = 12, unmapped_count = 2,
     per_piece = { kick = 5, snare = 7 }, unmapped = { [39] = 2 } }
   eq(Core.format_summary(totals, CONFIG),
-    "RRVelocity: updated 10 of 12 drum notes in 2 takes (kick 5, snare 7, tom 0, hihat 0, crash 0, ride 0).\n"
+    "RRVelocity: updated 10 of 12 drum notes in 2 takes (kick 5, snare 7, tom 0, hihat 0, crash 0, ride 0, ridebell 0).\n"
     .. "Left 2 notes with unmapped pitches untouched: 39 (x2).\n", "summary")
   totals.humanized = 1
   eq(Core.format_summary(totals, CONFIG):match("Humanized 1 off%-beat note in runs %(random %-5%.%.%+5%)%.\n$") ~= nil,
@@ -460,7 +472,7 @@ test("integration: selected item gets velocities, undo block and summary", funct
   eq(log.undo[2], "end:RRVelocity: set drum velocities:-1", "undo end")
   eq(#log.boxes, 0, "no dialog on success")
   eq(log.console[1],
-    "RRVelocity: updated 3 of 4 drum notes in 1 take (kick 1, snare 1, tom 0, hihat 2, crash 0, ride 0).\n"
+    "RRVelocity: updated 3 of 4 drum notes in 1 take (kick 1, snare 1, tom 0, hihat 2, crash 0, ride 0, ridebell 0).\n"
     .. "Left 1 note with unmapped pitches untouched: 39 (x1).\n", "summary")
 end)
 

@@ -16,7 +16,7 @@
       eighth : next note is an eighth (up to a quarter) away  -> 111
       fast   : eighth-note triplet or faster                  -> 100
     Crashes use the same rule minus 10 (117/101/90), rides minus 20 (107/91/80),
-    hi-hats minus 25 (102/86/75).
+    ride bell minus 35 (92/76/65), hi-hats minus 25 (102/86/75).
     Accents (notes sitting exactly on a quarter-note beat of their measure):
       - kick/snare/tom: when three or more are played in a row (closer than a
         quarter note from each other), the on-beat notes of that run get 127.
@@ -40,7 +40,8 @@ local CONFIG = {
     { name = "tom",   notes = {41, 43, 45, 47, 48, 50}, group = "shells", velocities = {127, 111, 100} },
     { name = "hihat", notes = {42, 44, 46, 17, 18},     group = "hihat",  velocities = {102, 86,  75}  },
     { name = "crash", notes = {49, 52, 55, 57},         group = "crash",  velocities = {117, 101, 90}  },
-    { name = "ride",  notes = {51, 53, 59, 88},         group = "ride",   velocities = {107, 91,  80}  },
+    { name = "ride",  notes = {51, 59},                 group = "ride",   velocities = {107, 91,  80}  },
+    { name = "ridebell", notes = {53, 88},              group = "ride",   velocities = {92,  76,  65}  },
   },
 
   -- Accents for notes sitting exactly on a quarter-note beat, per group.
