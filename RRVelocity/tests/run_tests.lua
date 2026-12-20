@@ -1,0 +1,330 @@
+-- RRVelocity tests. Run with plain Lua from anywhere:
+--   lua RRVelocity/tests/run_tests.lua
+-- Exits with status 1 when a test fails.
+
+local here = (arg and arg[0] or ""):match("^(.*)[/\\]") or "."
+local SCRIPT = here .. "/../RRVelocity.lua"
+
+local M = dofile(SCRIPT) -- `reaper` is nil here, so the script returns its module
+local Core, CONFIG = M.Core, M.CONFIG
+
+---------------------------------------------------------------------------
+-- tiny harness
+---------------------------------------------------------------------------
+local passed, failed = 0, 0
+local current
+
+local function eq(actual, expected, what)
+  if actual ~= expected then
+    failed = failed + 1
+    print(string.format("  FAIL %s: %s expected %s, got %s",
+      current, what or "", tostring(expected), tostring(actual)))
+  else
+    passed = passed + 1
+  end
+end
+
+local function test(name, fn)
+  current = name
+  local ok, err = pcall(fn)
+  if not ok then
+    failed = failed + 1
+    print("  ERROR " .. name .. ": " .. tostring(err))
+  end
+end
+
+-- note helper, 4/4 unless `beat` is given
+local function n(pitch, qn, beat)
+  return { pitch = pitch, qn = qn, beat = beat or (qn % 4) }
+end
+
+local KICK, SNARE, TOM, HH, CRASH, RIDE = 36, 38, 45, 42, 49, 51
+
+local function compute(notes) return Core.compute(notes, CONFIG) end
+
+---------------------------------------------------------------------------
+-- Core tests
+---------------------------------------------------------------------------
+test("rock beat: quarter kick/snare at 127, eighth hi-hats at 86", function()
+  local notes = { n(KICK, 0), n(SNARE, 1), n(KICK, 2), n(SNARE, 3) }
+  for i = 0, 7 do notes[#notes + 1] = n(HH, i * 0.5) end
+  notes[#notes + 1] = n(HH, 4) -- next bar, so the 8th hi-hat has a next note
+  local v = compute(notes)
+  for i = 1, 4 do eq(v[i], 127, "shell " .. i) end
+  for i = 5, 12 do eq(v[i], 86, "hihat " .. i) end
+  eq(v[13], 102, "last hi-hat of the take is alone")
+end)
+
+test("gap classes: alone / eighth / fast (hi-hat, no accent rule)", function()
+  local v = compute({ n(HH, 0), n(HH, 0.5), n(HH, 2) })
+  eq(v[1], 86, "eighth gap")
+  eq(v[2], 102, "gap of 1.5 is alone")
+  eq(v[3], 102, "last note is alone")
+end)
+
+test("eighth-note triplets and sixteenths are fast", function()
+  local v = compute({ n(HH, 0), n(HH, 1 / 3), n(HH, 2 / 3), n(HH, 1), n(HH, 1.25) })
+  eq(v[1], 75, "triplet")
+  eq(v[2], 75, "triplet")
+  eq(v[3], 75, "triplet")
+  eq(v[4], 75, "sixteenth")
+  eq(v[5], 102, "last")
+end)
+
+test("dotted eighth counts as eighth", function()
+  local v = compute({ n(HH, 0), n(HH, 0.75), n(HH, 4) })
+  eq(v[1], 86, "dotted eighth")
+end)
+
+test("cymbal offsets: crash -10, ride -7, hi-hat -25", function()
+  local v = compute({
+    n(CRASH, 0), n(CRASH, 0.5), n(CRASH, 0.75), n(CRASH, 4),
+    n(RIDE, 0), n(RIDE, 0.5), n(RIDE, 0.75), n(RIDE, 4),
+    n(HH, 0), n(HH, 0.5), n(HH, 0.75), n(HH, 4),
+  })
+  eq(v[1], 101, "crash eighth"); eq(v[2], 90, "crash fast"); eq(v[3], 117, "crash alone")
+  eq(v[5], 104, "ride eighth"); eq(v[6], 93, "ride fast"); eq(v[7], 120, "ride alone")
+  eq(v[9], 86, "hihat eighth"); eq(v[10], 75, "hihat fast"); eq(v[11], 102, "hihat alone")
+end)
+
+test("groups are independent: crash on 1 stays alone despite hi-hat eighths", function()
+  local notes = { n(CRASH, 0), n(CRASH, 4) }
+  for i = 0, 15 do notes[#notes + 1] = n(HH, i * 0.5) end
+  local v = compute(notes)
+  eq(v[1], 117, "crash")
+  eq(v[2], 117, "crash")
+end)
+
+test("kick, snare and toms share one group", function()
+  -- kick on 1, snare on the 'and' of 1: the kick is an eighth away from the snare
+  local v = compute({ n(KICK, 0), n(SNARE, 0.5), n(TOM, 2), n(KICK, 4) })
+  eq(v[1], 111, "kick before snare")
+  eq(v[2], 127, "snare then 1.5 gap")
+  eq(v[3], 127, "tom")
+end)
+
+test("simultaneous notes form one onset (no zero gap)", function()
+  local v = compute({ n(KICK, 0), n(SNARE, 0), n(CRASH, 0), n(KICK, 1), n(SNARE, 1) })
+  eq(v[1], 127, "kick"); eq(v[2], 127, "snare"); eq(v[3], 117, "crash")
+  eq(v[4], 127, "kick"); eq(v[5], 127, "snare")
+end)
+
+test("accent: sixteenth run gets 127 on the beat, 100 elsewhere", function()
+  local v = compute({ n(SNARE, 0), n(SNARE, 0.25), n(SNARE, 0.5), n(SNARE, 0.75), n(KICK, 1), n(KICK, 3) })
+  eq(v[1], 127, "on beat 1 (accent)")
+  eq(v[2], 100, "1e")
+  eq(v[3], 100, "1&")
+  eq(v[4], 100, "1a")
+  eq(v[5], 127, "beat 2, alone")
+  eq(v[6], 127, "beat 4")
+end)
+
+test("accent: on-beat note in the middle of a run is raised from fast to 127", function()
+  local v = compute({ n(KICK, 0.75), n(KICK, 1), n(KICK, 1.25), n(KICK, 1.5) })
+  eq(v[1], 100, "1a")
+  eq(v[2], 127, "beat 2 accent")
+  eq(v[3], 100, "2e")
+  eq(v[4], 127, "last note is alone")
+end)
+
+test("accent: a run of exactly three qualifies", function()
+  local v = compute({ n(KICK, 0.5), n(KICK, 1), n(KICK, 1.25), n(SNARE, 3) })
+  eq(v[1], 111, "1&")
+  eq(v[2], 127, "beat 2 accent")
+  eq(v[3], 127, "2e: next is 1.75 away, alone")
+end)
+
+test("no accent for runs shorter than three", function()
+  local v = compute({ n(KICK, 0.5), n(KICK, 1), n(SNARE, 3) })
+  eq(v[1], 111, "1&")
+  eq(v[2], 127, "beat 2 is alone anyway")
+  local v2 = compute({ n(KICK, 0.75), n(KICK, 1), n(KICK, 2), n(KICK, 3) })
+  eq(v2[1], 100, "1a fast")
+  eq(v2[2], 127, "beat 2 alone (gap 1)")
+end)
+
+test("accent only for the shells group", function()
+  local notes = {}
+  for i = 0, 7 do notes[#notes + 1] = n(HH, i * 0.25) end
+  local v = compute(notes)
+  eq(v[1], 75, "hihat on beat 1 stays fast")
+  eq(v[5], 75, "hihat on beat 2 stays fast")
+end)
+
+test("double bass: on-beat kicks and backbeat snares at 127, other kicks 100", function()
+  local notes = {}
+  for i = 0, 15 do notes[#notes + 1] = n(KICK, i * 0.25) end
+  notes[#notes + 1] = n(SNARE, 1)
+  notes[#notes + 1] = n(SNARE, 3)
+  local v = compute(notes)
+  eq(v[1], 127, "kick beat 1"); eq(v[5], 127, "kick beat 2")
+  eq(v[9], 127, "kick beat 3"); eq(v[13], 127, "kick beat 4")
+  eq(v[2], 100, "kick 1e"); eq(v[15], 100, "kick 4&")
+  eq(v[16], 127, "kick 4a is the last note of the take, so it is alone")
+  eq(v[17], 127, "snare beat 2"); eq(v[18], 127, "snare beat 4")
+end)
+
+test("beat position is measure-relative, not project-relative", function()
+  -- a run crossing into a new measure that starts at qn 7.5 (e.g. after a 7/8 bar)
+  local v = compute({
+    n(KICK, 7.0, 3.5), n(KICK, 7.25, 3.75), n(KICK, 7.5, 0), n(KICK, 7.75, 0.25),
+  })
+  eq(v[1], 100, "qn 7.0 is integer but not on a measure beat")
+  eq(v[2], 100, "3.75")
+  eq(v[3], 127, "new measure downbeat accent")
+  eq(v[4], 127, "last")
+end)
+
+test("tolerance: small drift still counts", function()
+  local tol = CONFIG.TOLERANCE_QN
+  eq(Core.classify_gap(0.5 - tol / 2, tol), Core.EIGHTH, "slightly short eighth")
+  eq(Core.classify_gap(0.5 - tol * 2, tol), Core.FAST, "clearly short of an eighth")
+  eq(Core.classify_gap(1 - tol / 2, tol), Core.ALONE, "slightly short quarter")
+  eq(Core.is_on_beat(1 + tol / 2, tol), true, "slightly late")
+  eq(Core.is_on_beat(1 + tol * 2, tol), false, "too late")
+  eq(Core.is_on_beat(0, tol), true, "downbeat")
+  local v = compute({ n(KICK, 0), n(SNARE, tol / 2), n(KICK, 1) })
+  eq(v[1], 127, "near-simultaneous kick is one onset")
+  eq(v[2], 127, "near-simultaneous snare is one onset")
+end)
+
+test("unmapped pitches are skipped and reported", function()
+  local v, stats = compute({ n(KICK, 0), n(39, 0), n(56, 1), n(56, 2) })
+  eq(v[1], 127, "kick")
+  eq(v[2], nil, "hand clap untouched")
+  eq(v[3], nil, "cowbell untouched")
+  eq(stats.unmapped_count, 3, "unmapped count")
+  eq(stats.unmapped[39], 1, "clap count")
+  eq(stats.unmapped[56], 2, "cowbell count")
+  eq(stats.mapped_count, 1, "mapped count")
+  eq(stats.per_piece.kick, 1, "per piece")
+end)
+
+test("every General MIDI drum pitch in the map resolves to a piece", function()
+  local map = Core.build_pitch_map(CONFIG.PIECES)
+  eq(map[36].name, "kick", "36"); eq(map[38].name, "snare", "38"); eq(map[37].name, "snare", "37")
+  eq(map[42].name, "hihat", "42"); eq(map[46].name, "hihat", "46"); eq(map[44].name, "hihat", "44")
+  eq(map[49].name, "crash", "49"); eq(map[57].name, "crash", "57"); eq(map[52].name, "crash", "china")
+  eq(map[55].name, "crash", "splash"); eq(map[51].name, "ride", "51"); eq(map[53].name, "ride", "bell")
+  eq(map[41].name, "tom", "41"); eq(map[50].name, "tom", "50")
+end)
+
+test("empty take", function()
+  local v, stats = compute({})
+  eq(next(v), nil, "no velocities")
+  eq(stats.mapped_count, 0, "mapped")
+end)
+
+test("summary text", function()
+  local totals = { takes = 2, changed = 10, mapped_count = 12, unmapped_count = 2,
+    per_piece = { kick = 5, snare = 7 }, unmapped = { [39] = 2 } }
+  eq(Core.format_summary(totals, CONFIG),
+    "RRVelocity: updated 10 of 12 drum notes in 2 takes (kick 5, snare 7, tom 0, hihat 0, crash 0, ride 0).\n"
+    .. "Left 2 notes with unmapped pitches untouched: 39 (x2).\n", "summary")
+end)
+
+---------------------------------------------------------------------------
+-- Integration tests against a fake `reaper` API
+---------------------------------------------------------------------------
+local PPQ = 960
+
+local function fake_take(guid, notes)
+  -- notes: { {pitch=, qn=, vel=, sel=} ... }
+  local take = { guid = guid, notes = {} }
+  for i, nt in ipairs(notes) do
+    take.notes[i] = { sel = nt.sel or false, muted = false, start = nt.qn * PPQ,
+      stop = nt.qn * PPQ + 120, chan = 9, pitch = nt.pitch, vel = nt.vel or 64 }
+  end
+  return take
+end
+
+local function fake_reaper(opts)
+  local log = { set_notes = {}, console = {}, boxes = {}, undo = {}, sorted = {} }
+  local r = {}
+  function r.MIDIEditor_GetActive() return opts.editor_take and "editor" or nil end
+  function r.MIDIEditor_GetTake(_) return opts.editor_take end
+  function r.CountSelectedMediaItems(_) return #(opts.selected or {}) end
+  function r.GetSelectedMediaItem(_, i) return opts.selected[i + 1] end
+  function r.GetActiveTake(item) return item.take end
+  function r.TakeIsMIDI(take) return take.is_midi ~= false end
+  function r.GetSetMediaItemTakeInfo_String(take, key, _, _) return true, take.guid end
+  function r.MIDI_CountEvts(take) return true, #take.notes, 0, 0 end
+  function r.MIDI_GetNote(take, i)
+    local nt = take.notes[i + 1]
+    return true, nt.sel, nt.muted, nt.start, nt.stop, nt.chan, nt.pitch, nt.vel
+  end
+  function r.MIDI_GetProjQNFromPPQPos(_, ppq) return ppq / PPQ end
+  function r.TimeMap_QNToMeasures(_, qn)
+    local m = math.floor(qn / 4)
+    return m + 1, m * 4, m * 4 + 4
+  end
+  function r.MIDI_SetNote(take, i, sel, muted, s, e, chan, pitch, vel, nosort)
+    log.set_notes[#log.set_notes + 1] = { take = take, i = i, sel = sel, muted = muted, s = s,
+      e = e, chan = chan, pitch = pitch, vel = vel, nosort = nosort }
+    take.notes[i + 1].vel = vel
+  end
+  function r.MIDI_Sort(take) log.sorted[#log.sorted + 1] = take end
+  function r.Undo_BeginBlock() log.undo[#log.undo + 1] = "begin" end
+  function r.Undo_EndBlock(desc, flags) log.undo[#log.undo + 1] = "end:" .. desc .. ":" .. flags end
+  function r.PreventUIRefresh(_) end
+  function r.UpdateArrange() end
+  function r.ShowConsoleMsg(msg) log.console[#log.console + 1] = msg end
+  function r.ShowMessageBox(msg, title, kind) log.boxes[#log.boxes + 1] = { msg = msg, title = title, kind = kind } end
+  return r, log
+end
+
+local function run_script_with(opts)
+  local r, log = fake_reaper(opts)
+  _G.reaper = r
+  local ok, err = pcall(dofile, SCRIPT)
+  _G.reaper = nil
+  if not ok then error(err) end
+  return log
+end
+
+test("integration: selected item gets velocities, undo block and summary", function()
+  local take = fake_take("{A}", {
+    { pitch = KICK, qn = 0, vel = 64 }, { pitch = SNARE, qn = 1, vel = 127 },
+    { pitch = HH, qn = 0, vel = 64 }, { pitch = HH, qn = 0.5, vel = 64 }, { pitch = 39, qn = 2 },
+  })
+  local log = run_script_with({ selected = { { take = take } } })
+  eq(take.notes[1].vel, 127, "kick written")
+  eq(take.notes[2].vel, 127, "snare unchanged value")
+  eq(take.notes[3].vel, 86, "hihat")
+  eq(take.notes[4].vel, 102, "last hihat")
+  eq(take.notes[5].vel, 64, "unmapped untouched")
+  eq(#log.set_notes, 3, "only changed notes are written")
+  eq(log.set_notes[1].i, 0, "note index is zero-based")
+  eq(log.set_notes[1].pitch, nil, "pitch left unchanged")
+  eq(log.set_notes[1].s, nil, "position left unchanged")
+  eq(log.set_notes[1].nosort, true, "noSort")
+  eq(#log.sorted, 1, "MIDI_Sort called once")
+  eq(log.undo[1], "begin", "undo begin")
+  eq(log.undo[2], "end:RRVelocity: set drum velocities:-1", "undo end")
+  eq(#log.boxes, 0, "no dialog on success")
+  eq(log.console[1],
+    "RRVelocity: updated 3 of 4 drum notes in 1 take (kick 1, snare 1, tom 0, hihat 2, crash 0, ride 0).\n"
+    .. "Left 1 note with unmapped pitches untouched: 39 (x1).\n", "summary")
+end)
+
+test("integration: nothing selected shows a message box and writes nothing", function()
+  local log = run_script_with({ selected = {} })
+  eq(#log.boxes, 1, "one message box")
+  eq(log.boxes[1].title, "RRVelocity", "title")
+  eq(#log.set_notes, 0, "no writes")
+  eq(#log.undo, 0, "no undo block")
+end)
+
+test("integration: MIDI editor take and selected items are merged without duplicates", function()
+  local a = fake_take("{A}", { { pitch = KICK, qn = 0 } })
+  local b = fake_take("{B}", { { pitch = SNARE, qn = 0 } })
+  local audio = { guid = "{C}", notes = {}, is_midi = false }
+  local log = run_script_with({ editor_take = a, selected = { { take = a }, { take = b }, { take = audio } } })
+  eq(#log.sorted, 2, "two takes processed")
+  eq(a.notes[1].vel, 127, "editor take")
+  eq(b.notes[1].vel, 127, "selected take")
+  eq(log.console[1]:match("in (%d) takes"), "2", "summary counts takes")
+end)
+
+print(string.format("%d passed, %d failed", passed, failed))
+os.exit(failed == 0 and 0 or 1)

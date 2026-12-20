@@ -1,0 +1,70 @@
+# RRVelocity
+
+One click sets a realistic velocity on every note of a drum MIDI item, following the recipe in
+[`feature_PRDs/RR_VELOCITY.md`](../feature_PRDs/RR_VELOCITY.md).
+
+## Install
+
+1. In REAPER open **Actions > Show action list...**
+2. Click **New action > Load ReaScript...** and pick `RRVelocity/RRVelocity.lua`.
+3. Optionally assign a shortcut or add it to a toolbar.
+
+## Use
+
+1. Select the drum MIDI item(s) in the arrange view, or open one in the MIDI editor.
+2. Run the action. Done. Undo restores the previous velocities.
+
+A one-line summary is printed to the ReaScript console (set `SHOW_SUMMARY = false` in the
+script to silence it). Notes whose pitch is not in the drum map are left untouched and listed
+in that summary.
+
+## How velocities are chosen
+
+A note's *speed* is the distance to the next note of the same limb group, measured in
+quarter notes at the project tempo. Kick, snare and toms form one group (they are played
+together in fills and grooves); hi-hat, crash and ride are each their own group, so a crash
+on the downbeat is not made softer by the hi-hat pattern around it.
+
+| Speed  | Next note of the group is...        | Kick/Snare/Tom | Crash | Ride | Hi-hat |
+|--------|-------------------------------------|----------------|-------|------|--------|
+| alone  | a quarter note or more away         | 127            | 117   | 120  | 102    |
+| eighth | an eighth note (up to a quarter)    | 111            | 101   | 104  | 86     |
+| fast   | an eighth-note triplet or closer    | 100            | 90    | 93   | 75     |
+
+The last note of a take, and notes that start together (kick + snare, crash + kick), count as
+"alone" with respect to each other.
+
+**Accent exception.** When three or more kick/snare/tom notes are played in a row, each closer
+than a quarter note to the next, every note of that run that sits exactly on a quarter-note
+beat of its measure gets 127. A sixteenth-note fill or a double-bass run therefore keeps its
+downbeats and backbeats hitting hard while the notes in between stay at 100.
+
+Timing uses a tolerance of a 128th note, so slightly humanised MIDI still works.
+
+## Drum map
+
+The default map is General MIDI (what Songsterr exports and Superior Drummer 3 reads):
+
+| Piece | MIDI pitches                                                    |
+|-------|-----------------------------------------------------------------|
+| kick  | 35, 36                                                          |
+| snare | 37 (side stick), 38, 40                                         |
+| tom   | 41, 43, 45, 47, 48, 50                                          |
+| hihat | 42 (closed), 44 (pedal), 46 (open)                              |
+| crash | 49, 57, 52 (china), 55 (splash)                                 |
+| ride  | 51, 59, 53 (bell)                                               |
+
+Everything is editable in the `CONFIG` table at the top of `RRVelocity.lua`: pitches, groups,
+velocities, the accent rule, the tolerance, and `ONLY_SELECTED_NOTES` to write only the notes
+selected in the MIDI editor (the analysis still looks at all notes).
+
+## Development
+
+The music logic (`Core`) has no REAPER dependency and is covered by tests that run with plain Lua:
+
+```sh
+lua RRVelocity/tests/run_tests.lua
+```
+
+The suite also runs the full script against a fake `reaper` API to check the REAPER glue
+(take collection, note reading/writing, undo block, summary).
