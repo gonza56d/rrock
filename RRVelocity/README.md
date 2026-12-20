@@ -43,6 +43,13 @@ The last note of a take, and notes that start together (kick + snare, crash + ki
 - **Hi-hat and ride.** Every on-beat note gets +6 over its speed-based velocity: hi-hat
   108/92/81, ride 126/110/99. Crashes are not accented.
 
+**Humanize** applies to runs of three or more close notes (a triplet, four sixteenths, a
+string of eighths): every note of the run that is *not* exactly on a quarter-note beat gets a
+random whole number between -5 and +5 added to the velocity above, so a fill or a double-bass
+run never repeats the same value. On-beat notes, pairs of notes and the note that ends a run
+keep their exact value. The offsets are drawn fresh on every run of the action (undo and run
+again for a different take).
+
 Timing uses a tolerance of a 128th note, so slightly humanised MIDI still works.
 
 ## Drum map
@@ -59,7 +66,8 @@ The default map is General MIDI (what Songsterr exports and Superior Drummer 3 r
 | ride  | 51, 59, 53 (bell)                                               |
 
 Everything is editable in the `CONFIG` table at the top of `RRVelocity.lua`: pitches, groups,
-velocities, the accent rule, the tolerance, and `ONLY_SELECTED_NOTES` to write only the notes
+velocities, the accent rule, the humanize rule (`HUMANIZE.RANGE = 0` disables it), the tolerance,
+and `ONLY_SELECTED_NOTES` to write only the notes
 selected in the MIDI editor (the analysis still looks at all notes).
 
 ## Development
