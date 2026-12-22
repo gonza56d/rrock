@@ -28,7 +28,10 @@ The result we seek is to have a blasting drums playing, that still sounds human.
 Exception:
 - When three snares, or kicks, or toms are played together (or mixed between them), regardless of the speed of the notes, the note that is exactly in the quarter note bar must be played at 127, so we accentuate nicely. The speed for the rest in the bar are the same as the original rule.
 - For hihats and rides, also accent the ones that are exactly in the bars. Accent them by adding +6 to the velocity that it would have had if it was not in the bar exactly (based on the note duration). (108, 92, 81 for hihats; 113, 97, 86 for rides; 98, 82, 71 for ride bell).
-- When running triplets or 4 notes that are eighths or faster, the notes that are not exactly in the bar must have a random +-5 of the value indicated above. The ones exactly in the bar keep their exact value.
+- When running triplets or 4 notes that are eighths or faster, the notes that are not exactly in the bar must have a random +-5 of the value indicated above (instead of the general +-3 below).
+
+Natural feel:
+- All the numbers given above get a random +-3, accents included, so it feels more natural. The result never goes over 127, so the notes at maximum velocity land between 124 and 127.
 
 ### Drum map
 

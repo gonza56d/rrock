@@ -22,8 +22,8 @@ Rapidly set the velocity for drums MIDI notes. It helps to quickly configure the
 1. Load `RRVelocity/RRVelocity.lua` as an action (see Installation).
 2. Select the drum MIDI item(s) in the arrange view, or open one in the MIDI editor.
 3. Run the action. Every kick, snare, tom, hi-hat, crash and ride note gets its velocity set
-   (off-beat notes inside fast runs get a small random variation, so every run of the action
-   is a new performance). A summary appears in the ReaScript console. Undo restores the
+   (with a small random variation, wider on off-beat notes inside fast runs, so every run of
+   the action is a new performance). A summary appears in the ReaScript console. Undo restores the
    previous velocities.
 
 Notes outside the drum map (General MIDI plus the Toontrack pitches Songsterr uses for the open

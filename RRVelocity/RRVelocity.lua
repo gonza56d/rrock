@@ -21,8 +21,9 @@
       - kick/snare/tom: when three or more are played in a row (closer than a
         quarter note from each other), the on-beat notes of that run get 127.
       - hi-hat and ride: every on-beat note gets +6 over its speed-based velocity.
-    Humanize: in runs of three or more close notes (triplets, sixteenths...), every
-    note that is not exactly on a beat gets a random -5..+5 on top of its velocity.
+    Humanize: every note gets a random -3..+3 on top of its velocity (never above 127).
+    In runs of three or more close notes (triplets, sixteenths...), the notes that are
+    not exactly on a beat get a wider random -5..+5 instead.
 ]]
 
 ---------------------------------------------------------------------------
@@ -55,12 +56,13 @@ local CONFIG = {
     ride   = { min_run = 1, bonus = 6 },
   },
 
-  -- Humanize. Inside runs of close notes (eighths or faster, at least MIN_RUN
-  -- onsets in a row: a triplet, four sixteenths...), every note that is not
-  -- exactly on a quarter-note beat gets a random whole number in -RANGE..+RANGE
-  -- added to the velocity the rules above give it. On-beat notes keep their exact
-  -- value. Set RANGE = 0 to disable.
-  HUMANIZE = { MIN_RUN = 3, RANGE = 5 },
+  -- Humanize. Every note gets a random whole number in -RANGE..+RANGE added to the
+  -- velocity the rules above give it (the result is capped at 127).
+  -- Inside runs of close notes (eighths or faster, at least MIN_RUN onsets in a row:
+  -- a triplet, four sixteenths...), notes that are not exactly on a quarter-note beat
+  -- use RUN_RANGE instead of RANGE (the two are not added together).
+  -- Set both ranges to 0 to get the exact velocities.
+  HUMANIZE = { RANGE = 3, RUN_RANGE = 5, MIN_RUN = 3 },
 
   -- Timing tolerance in quarter notes (1/32 = a 128th note). Notes closer than
   -- this are treated as simultaneous, and "on the beat" allows this much drift.
@@ -167,11 +169,10 @@ local function is_accented(onset, accent)
   return accent ~= nil and onset.on_beat and onset.run_length >= accent.min_run
 end
 
--- Humanize applies to off-beat onsets that are eighths or faster, inside runs
--- of at least MIN_RUN onsets.
-local function is_humanized(onset, humanize)
-  return humanize ~= nil and humanize.RANGE > 0 and not onset.on_beat
-     and onset.class ~= Core.ALONE and onset.run_length >= humanize.MIN_RUN
+-- The wider RUN_RANGE applies to off-beat onsets that are eighths or faster,
+-- inside runs of at least MIN_RUN onsets.
+local function is_loose(onset, humanize)
+  return not onset.on_beat and onset.class ~= Core.ALONE and onset.run_length >= humanize.MIN_RUN
 end
 
 -- Adds a random whole number in -range..range to velocity, kept within 1..127.
@@ -202,7 +203,7 @@ function Core.compute(notes, config, random)
   local tol = config.TOLERANCE_QN
   local humanize = config.HUMANIZE
   local pitch_map = Core.build_pitch_map(config.PIECES)
-  local stats = { per_piece = {}, unmapped = {}, unmapped_count = 0, mapped_count = 0, humanized = 0 }
+  local stats = { per_piece = {}, unmapped = {}, unmapped_count = 0, mapped_count = 0, loose_count = 0 }
   local velocities = {}
 
   for group_name, indices in pairs(group_notes(notes, pitch_map, stats)) do
@@ -211,15 +212,13 @@ function Core.compute(notes, config, random)
     local accent = config.ACCENTS[group_name]
     for _, onset in ipairs(onsets) do
       local accented = is_accented(onset, accent) and accent or nil
-      local humanized = is_humanized(onset, humanize)
+      local loose = is_loose(onset, humanize)
+      local range = loose and humanize.RUN_RANGE or humanize.RANGE
       for _, i in ipairs(onset.indices) do
         local piece = pitch_map[notes[i].pitch]
         local velocity = Core.velocity_for(piece, onset.class, accented)
-        if humanized then
-          velocity = Core.humanize(velocity, humanize.RANGE, random)
-          stats.humanized = stats.humanized + 1
-        end
-        velocities[i] = velocity
+        velocities[i] = Core.humanize(velocity, range, random)
+        if loose then stats.loose_count = stats.loose_count + 1 end
         stats.per_piece[piece.name] = (stats.per_piece[piece.name] or 0) + 1
         stats.mapped_count = stats.mapped_count + 1
       end
@@ -246,9 +245,12 @@ function Core.format_summary(totals, config)
     msg = msg .. string.format("\nLeft %d note%s with unmapped pitches untouched: %s.",
       totals.unmapped_count, totals.unmapped_count == 1 and "" or "s", table.concat(pitches, ", "))
   end
-  if (totals.humanized or 0) > 0 then
-    msg = msg .. string.format("\nHumanized %d off-beat note%s in runs (random -%d..+%d).",
-      totals.humanized, totals.humanized == 1 and "" or "s", config.HUMANIZE.RANGE, config.HUMANIZE.RANGE)
+  local loose_count = totals.loose_count
+  if loose_count > 0 then
+    msg = msg .. string.format("\nRandom variation: +-%d, and +-%d on %d off-beat note%s in runs.",
+      config.HUMANIZE.RANGE, config.HUMANIZE.RUN_RANGE, loose_count, loose_count == 1 and "" or "s")
+  else
+    msg = msg .. string.format("\nRandom variation: +-%d.", config.HUMANIZE.RANGE)
   end
   return msg .. "\n"
 end
@@ -317,7 +319,7 @@ local function merge_stats(totals, stats)
   totals.changed = totals.changed + stats.changed
   totals.mapped_count = totals.mapped_count + stats.mapped_count
   totals.unmapped_count = totals.unmapped_count + stats.unmapped_count
-  totals.humanized = totals.humanized + stats.humanized
+  totals.loose_count = totals.loose_count + stats.loose_count
   for name, count in pairs(stats.per_piece) do
     totals.per_piece[name] = (totals.per_piece[name] or 0) + count
   end
@@ -335,7 +337,7 @@ local function main()
     return
   end
 
-  local totals = { takes = 0, changed = 0, mapped_count = 0, unmapped_count = 0, humanized = 0,
+  local totals = { takes = 0, changed = 0, mapped_count = 0, unmapped_count = 0, loose_count = 0,
     per_piece = {}, unmapped = {} }
   -- Fresh random offsets on every run (REAPER's Lua may not seed by itself).
   math.randomseed(math.floor(reaper.time_precise() * 1000) % 2147483647)

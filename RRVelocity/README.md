@@ -46,12 +46,12 @@ The last note of a take, and notes that start together (kick + snare, crash + ki
 - **Hi-hat and ride.** Every on-beat note gets +6 over its speed-based velocity: hi-hat
   108/92/81, ride 113/97/86, ride bell 98/82/71. Crashes are not accented.
 
-**Humanize** applies to runs of three or more close notes (a triplet, four sixteenths, a
-string of eighths): every note of the run that is *not* exactly on a quarter-note beat gets a
-random whole number between -5 and +5 added to the velocity above, so a fill or a double-bass
-run never repeats the same value. On-beat notes, pairs of notes and the note that ends a run
-keep their exact value. The offsets are drawn fresh on every run of the action (undo and run
-again for a different take).
+**Humanize** adds a random whole number between -3 and +3 to every velocity above, accents
+included. Results are capped at 127, so notes at the maximum land between 124 and 127.
+In runs of three or more close notes (a triplet, four sixteenths, a string of eighths), the
+notes that are *not* exactly on a quarter-note beat use a wider -5 to +5 instead (the two are
+not added together); the note that ends a run stays at -3 to +3. The offsets are drawn fresh
+on every run of the action (undo and run again for a different take).
 
 Timing uses a tolerance of a 128th note, so slightly humanised MIDI still works.
 
@@ -74,7 +74,7 @@ If a lane stays untouched after running the action, its pitch is missing from th
 console summary lists such pitches, and adding one to the right piece in `CONFIG.PIECES` fixes it.
 
 Everything is editable in the `CONFIG` table at the top of `RRVelocity.lua`: pitches, groups,
-velocities, the accent rule, the humanize rule (`HUMANIZE.RANGE = 0` disables it), the tolerance,
+velocities, the accent rule, the humanize rule (set `RANGE` and `RUN_RANGE` to 0 to disable it), the tolerance,
 and `ONLY_SELECTED_NOTES` to write only the notes
 selected in the MIDI editor (the analysis still looks at all notes).
 

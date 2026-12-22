@@ -42,8 +42,11 @@ local KICK, SNARE, TOM, HH, CRASH, RIDE = 36, 38, 45, 42, 49, 51
 
 -- Deterministic stand-ins for math.random(m, n).
 local function zero() return 0 end
-local function plus5() return 5 end
-local function minus5() return -5 end
+local function highest(_, hi) return hi end
+local function lowest(lo) return lo end
+-- Only move the notes that use the wider in-run range, so the rest stay exact.
+local function plus5(_, hi) return hi == 5 and 5 or 0 end
+local function minus5(_, hi) return hi == 5 and -5 or 0 end
 
 -- Most tests want exact values, so the humanize offset is zero unless given.
 local function compute(notes, random) return Core.compute(notes, CONFIG, random or zero) end
@@ -189,14 +192,34 @@ test("the run-of-three accent to 127 applies only to the shells group", function
   eq(v[2], 75, "off-beat hihat")
 end)
 
-test("humanize: off-beat notes of a run of three or more get the random offset", function()
+test("humanize: every note gets +-3, capped at 127", function()
+  local notes = {
+    n(KICK, 0), n(CRASH, 0), n(CRASH, 2.5), n(CRASH, 3), n(HH, 0), n(HH, 0.5), n(HH, 4),
+    n(RIDE, 1), n(KICK, 2.5), n(KICK, 3.0),
+  }
+  local base = { 127, 117, 101, 117, 92, 102, 108, 113, 111, 127 }
+  local up, down = compute(notes, highest), compute(notes, lowest)
+  for i = 1, #notes do
+    eq(up[i], math.min(127, base[i] + 3), "highest, note " .. i)
+    eq(down[i], base[i] - 3, "lowest, note " .. i)
+  end
+end)
+
+test("humanize: off-beat notes in runs use +-5 instead of +-3, not both", function()
+  local notes = { n(HH, 0), n(HH, 0.25), n(HH, 0.5), n(HH, 0.75), n(HH, 1), n(HH, 3) }
+  local up, down = compute(notes, highest), compute(notes, lowest)
+  eq(up[1], 84, "on beat 81+3"); eq(down[1], 78, "on beat 81-3")
+  eq(up[2], 80, "off beat 75+5"); eq(down[2], 70, "off beat 75-5")
+end)
+
+test("humanize: off-beat notes of a run of three or more get the wider offset", function()
   local notes = { n(SNARE, 0), n(SNARE, 0.25), n(SNARE, 0.5), n(SNARE, 0.75), n(KICK, 1), n(KICK, 3) }
   local v, stats = compute(notes, plus5)
   eq(v[1], 127, "on beat 1 keeps the exact accent")
   eq(v[2], 105, "1e"); eq(v[3], 105, "1&"); eq(v[4], 105, "1a")
   eq(v[5], 127, "beat 2 ends the run and is alone: exact")
   eq(v[6], 127, "beat 4 alone")
-  eq(stats.humanized, 3, "three notes humanized")
+  eq(stats.loose_count, 3, "three notes humanized")
   v = compute(notes, minus5)
   eq(v[2], 95, "1e minus"); eq(v[4], 95, "1a minus")
 end)
@@ -243,7 +266,11 @@ end)
 
 test("humanize: each note draws its own offset, including simultaneous notes", function()
   local seq, k = { -5, 3, 0, -2, 5, 1, 4, -4 }, 0
-  local function next_offset() k = k + 1; return seq[k] end
+  local function next_offset(_, hi)
+    if hi ~= 5 then return 0 end
+    k = k + 1
+    return seq[k]
+  end
   local notes = { n(KICK, 0), n(KICK, 0.25), n(SNARE, 0.25), n(KICK, 0.5), n(KICK, 0.75), n(KICK, 1), n(KICK, 3) }
   local v = compute(notes, next_offset)
   local seen = {}
@@ -262,9 +289,9 @@ test("humanize: real math.random stays within the range", function()
   local moved = 0
   for i = 1, 32 do
     if (i - 1) % 4 == 0 then
-      eq(v[i], 127, "on-beat kick " .. i)
+      eq(v[i] >= 124 and v[i] <= 127, true, "on-beat kick " .. i)
     elseif i == 32 then
-      eq(v[i], 127, "last note alone")
+      eq(v[i] >= 124 and v[i] <= 127, true, "last note alone")
     else
       eq(v[i] >= 95 and v[i] <= 105 and v[i] == math.floor(v[i]), true, "within 100 +-5, integer: " .. tostring(v[i]))
       if v[i] ~= 100 then moved = moved + 1 end
@@ -273,16 +300,17 @@ test("humanize: real math.random stays within the range", function()
   eq(moved > 0, true, "random offsets actually change something")
 end)
 
-test("humanize: clamped to 1..127 and disabled with RANGE = 0", function()
+test("humanize: clamped to 1..127 and disabled with both ranges at 0", function()
   eq(Core.humanize(126, 5, plus5), 127, "upper clamp")
   eq(Core.humanize(3, 5, minus5), 1, "lower clamp")
   eq(Core.humanize(100, 5, function(m, n) return m + n end), 100, "range passed as -5, 5")
-  local saved = CONFIG.HUMANIZE.RANGE
-  CONFIG.HUMANIZE.RANGE = 0
-  local v, stats = compute({ n(SNARE, 0), n(SNARE, 0.25), n(SNARE, 0.5), n(SNARE, 0.75), n(KICK, 3) }, plus5)
-  CONFIG.HUMANIZE.RANGE = saved
-  eq(v[2], 100, "exact when disabled")
-  eq(stats.humanized, 0, "nothing humanized")
+  local saved = CONFIG.HUMANIZE
+  CONFIG.HUMANIZE = { RANGE = 0, RUN_RANGE = 0, MIN_RUN = 3 }
+  local v, stats = compute({ n(SNARE, 0), n(SNARE, 0.25), n(SNARE, 0.5), n(SNARE, 0.75), n(KICK, 3) }, highest)
+  CONFIG.HUMANIZE = saved
+  eq(v[1], 127, "on beat exact when disabled")
+  eq(v[2], 100, "off beat exact when disabled")
+  eq(stats.loose_count, 2, "loose notes are still counted")
 end)
 
 test("double bass: on-beat kicks and backbeat snares at 127, other kicks 100", function()
@@ -377,18 +405,18 @@ test("empty take", function()
   local v, stats = compute({})
   eq(next(v), nil, "no velocities")
   eq(stats.mapped_count, 0, "mapped")
-  eq(stats.humanized, 0, "humanized")
+  eq(stats.loose_count, 0, "humanized")
 end)
 
 test("summary text", function()
-  local totals = { takes = 2, changed = 10, mapped_count = 12, unmapped_count = 2,
+  local totals = { takes = 2, changed = 10, mapped_count = 12, unmapped_count = 2, loose_count = 0,
     per_piece = { kick = 5, snare = 7 }, unmapped = { [39] = 2 } }
   eq(Core.format_summary(totals, CONFIG),
     "RRVelocity: updated 10 of 12 drum notes in 2 takes (kick 5, snare 7, tom 0, hihat 0, crash 0, ride 0, ridebell 0).\n"
-    .. "Left 2 notes with unmapped pitches untouched: 39 (x2).\n", "summary")
-  totals.humanized = 1
-  eq(Core.format_summary(totals, CONFIG):match("Humanized 1 off%-beat note in runs %(random %-5%.%.%+5%)%.\n$") ~= nil,
-    true, "humanized line")
+    .. "Left 2 notes with unmapped pitches untouched: 39 (x2).\nRandom variation: +-3.\n", "summary")
+  totals.loose_count = 1
+  eq(Core.format_summary(totals, CONFIG):match("[^\n]*\n$"),
+    "Random variation: +-3, and +-5 on 1 off-beat note in runs.\n", "variation line")
 end)
 
 ---------------------------------------------------------------------------
@@ -444,8 +472,12 @@ end
 
 local function run_script_with(opts)
   local r, log = fake_reaper(opts)
+  -- Offsets are zero unless the test asks for real randomness.
+  local real_random = math.random
   _G.reaper = r
+  math.random = opts.random or zero
   local ok, err = pcall(dofile, SCRIPT)
+  math.random = real_random
   _G.reaper = nil
   if not ok then error(err) end
   return log
@@ -473,20 +505,23 @@ test("integration: selected item gets velocities, undo block and summary", funct
   eq(#log.boxes, 0, "no dialog on success")
   eq(log.console[1],
     "RRVelocity: updated 3 of 4 drum notes in 1 take (kick 1, snare 1, tom 0, hihat 2, crash 0, ride 0, ridebell 0).\n"
-    .. "Left 1 note with unmapped pitches untouched: 39 (x1).\n", "summary")
+    .. "Left 1 note with unmapped pitches untouched: 39 (x1).\nRandom variation: +-3.\n", "summary")
 end)
 
 test("integration: a sixteenth run is humanized within range and reported", function()
   local notes = {}
   for i = 0, 7 do notes[#notes + 1] = { pitch = SNARE, qn = i * 0.25, vel = 1 } end
   local take = fake_take("{H}", notes)
-  local log = run_script_with({ selected = { { take = take } } })
-  eq(take.notes[1].vel, 127, "beat 1"); eq(take.notes[5].vel, 127, "beat 2"); eq(take.notes[8].vel, 127, "last")
+  local log = run_script_with({ selected = { { take = take } }, random = math.random })
+  for _, i in ipairs({ 1, 5, 8 }) do
+    local v = take.notes[i].vel
+    eq(v >= 124 and v <= 127, true, "note " .. i .. " within 127 -3: " .. tostring(v))
+  end
   for _, i in ipairs({ 2, 3, 4, 6, 7 }) do
     local v = take.notes[i].vel
     eq(v >= 95 and v <= 105, true, "note " .. i .. " within 100 +-5: " .. tostring(v))
   end
-  eq(log.console[1]:match("Humanized 5 off%-beat notes in runs %(random %-5%.%.%+5%)%.") ~= nil, true, "summary line")
+  eq(log.console[1]:find("+-5 on 5 off-beat notes in runs.", 1, true) ~= nil, true, "summary line")
 end)
 
 test("integration: nothing selected shows a message box and writes nothing", function()
